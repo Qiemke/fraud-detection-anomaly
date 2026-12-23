@@ -34,7 +34,7 @@
 
 ## 🚀 Запуск FastAPI
 
-Скачайте проект вместе с файлом весов [model.joblib](model.joblib). Запустите FastAPI и PostgreSQL из корня проекта. Понадобятся Docker Compose и OpenSSL.
+Скачайте проект вместе с файлом весов [model.joblib](model.joblib). Понадобятся Docker Compose и OpenSSL. Выполняйте команды из корня проекта. При первом запуске они создадут `.env` с переменными из [.env.example](.env.example).
 
 ```bash
 if [ ! -e .env ]; then
@@ -45,7 +45,7 @@ if [ ! -e .env ]; then
     echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)" >> .env
   )
 fi
-docker compose up -d --build
+docker compose up -d --build --wait
 ```
 
 Откройте Swagger UI по адресу <http://127.0.0.1:8000/docs>. Для просмотра истории нажмите **Authorize** и введите логин `admin` и пароль из переменной `API_PASSWORD` в `.env`.
@@ -72,6 +72,46 @@ curl -sS http://127.0.0.1:8000/forward \
 4. По схеме `PredictionOut` FastAPI возвращает клиенту только `id` и `fraud_probability`.
 
 Для чтения истории `GET /history` дополнительно получает имя пользователя через `Depends(auth.current_user)`. Если JWT отсутствует или недействителен, FastAPI возвращает `401`.
+
+### Миграции БД (Alembic)
+
+Перед запуском FastAPI контейнер выполняет `alembic upgrade head`. На пустой базе [миграция 001](migrations/versions/001_create_predictions.py) создаёт таблицу `predictions`. Начальные данные не требуются. История пополняется при каждом успешном `POST /forward`.
+
+Чтобы вручную применить миграции из работающего контейнера, выполните `docker compose exec api alembic upgrade head`.
+
+**Как добавить новую миграцию**
+
+Для каждого изменения схемы создавайте отдельный файл в [migrations/versions/](migrations/versions/). В `revision` укажите новый идентификатор, в `down_revision` — идентификатор предыдущей миграции.
+
+Например, чтобы хранить время ответа, добавьте поле `response_time_ms: Mapped[float | None]` в класс `Prediction` в [app/models.py](app/models.py).
+
+Создайте файл `migrations/versions/002_add_response_time.py` вручную или сгенерируйте шаблон командой `alembic revision --rev-id 002 -m "add response time"`, если Alembic установлен локально. В `upgrade()` опишите добавление столбца, в `downgrade()` — его удаление.
+
+```python
+import sqlalchemy as sa
+from alembic import op
+
+revision = "002"
+down_revision = "001"
+
+
+def upgrade() -> None:
+    op.add_column("predictions", sa.Column("response_time_ms", sa.Double(), nullable=True))
+
+
+def downgrade() -> None:
+    op.drop_column("predictions", "response_time_ms")
+```
+
+Пересоберите образ, чтобы новый скрипт попал в контейнер. При запуске Alembic применит миграцию. Проверьте текущую версию и соответствие схемы БД моделям.
+
+```bash
+docker compose up -d --build --wait
+docker compose exec api alembic current
+docker compose exec api alembic check
+```
+
+В этом примере `current` покажет `002 (head)`, а `check` подтвердит, что схема совпадает с моделями.
 
 ---
 

@@ -6,13 +6,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from app import auth, crud, ml
-from app.db import engine, get_session, init_db, is_db_ready
+from app.db import engine, get_session, is_db_ready
 from app.schemas import Error, Health, HistoryItem, Info, PredictionOut, Token, Transaction
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    await init_db()
     try:
         yield
     finally:

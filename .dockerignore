@@ -1,5 +1,7 @@
 *
 !requirements-api.txt
 !model.joblib
+!alembic.ini
+!migrations/
 !app/
-app/**/__pycache__/
+**/__pycache__/
