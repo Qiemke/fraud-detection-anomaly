@@ -1,5 +1,5 @@
 *
-!requirements-api.txt
+!requirements.txt
 !model.joblib
 !alembic.ini
 !migrations/

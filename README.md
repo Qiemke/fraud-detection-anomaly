@@ -113,6 +113,13 @@ docker compose exec api alembic check
 
 В этом примере `current` покажет `002 (head)`, а `check` подтвердит, что схема совпадает с моделями.
 
+### Тесты API
+
+```bash
+python -m pip install -r requirements.txt
+python -m pytest -q
+```
+
 ---
 
 ## 👥 Команда проекта
