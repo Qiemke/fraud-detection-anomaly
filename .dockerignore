@@ -1,0 +1,5 @@
+*
+!requirements-api.txt
+!model.joblib
+!app/
+app/**/__pycache__/

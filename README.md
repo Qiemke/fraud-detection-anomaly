@@ -1,6 +1,6 @@
 # 🛡️ Обнаружение аномалий и фрод-детекция в транзакциях
 
-[![Python](https://img.shields.io/badge/Python-3.10.4-blue?logo=python&logoColor=white)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/Python-3.13-blue?logo=python&logoColor=white)](https://www.python.org/)
 [![Poetry](https://img.shields.io/badge/Poetry-managed-60A5FA?logo=poetry&logoColor=white)](https://python-poetry.org/)
 [![DVC](https://img.shields.io/badge/DVC-data%20versioning-945DD6?logo=dvc&logoColor=white)](https://dvc.org/)
 [![MLflow](https://img.shields.io/badge/MLflow-tracking-0194E2?logo=mlflow&logoColor=white)](https://mlflow.org/)
@@ -29,6 +29,49 @@
 ### 🎯 Метрики качества
 *   **PR-AUC** — приоритетная метрика при сильном дисбалансе классов.
 *   **Recall** при фиксированном уровне **Precision**.
+
+---
+
+## 🚀 Запуск FastAPI
+
+Скачайте проект вместе с файлом весов [model.joblib](model.joblib). Запустите FastAPI и PostgreSQL из корня проекта. Понадобятся Docker Compose и OpenSSL.
+
+```bash
+if [ ! -e .env ]; then
+  (
+    umask 077
+    echo "JWT_SECRET=$(openssl rand -hex 32)" > .env
+    echo "API_PASSWORD=$(openssl rand -hex 16)" >> .env
+    echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)" >> .env
+  )
+fi
+docker compose up -d --build
+```
+
+Откройте Swagger UI по адресу <http://127.0.0.1:8000/docs>. Для просмотра истории нажмите **Authorize** и введите логин `admin` и пароль из переменной `API_PASSWORD` в `.env`.
+
+**Пример запроса**
+
+```bash
+curl -sS http://127.0.0.1:8000/forward \
+  -H 'Content-Type: application/json' \
+  -d '{"TransactionAmt":68.5,"ProductCD":"W","card1":13926}'
+```
+
+**Ожидаемый ответ на первый запрос к пустой базе (`200 OK`)**
+
+```json
+{"id":1,"fraud_probability":0.08055641277080704}
+```
+
+### Как работает `POST /forward`
+
+1. FastAPI проверяет JSON по схеме `Transaction` из `schemas.py` и передаёт обработчику в `main.py` сессию БД через `Depends(get_session)` из `db.py`.
+2. Функция `predict` из `ml.py` передаёт признаки обученной модели и возвращает вероятность фрода.
+3. Функция `save_prediction` из `crud.py` сохраняет результат в PostgreSQL через ORM-модель `Prediction` из `models.py`.
+4. По схеме `PredictionOut` FastAPI возвращает клиенту только `id` и `fraud_probability`.
+
+Для чтения истории `GET /history` дополнительно получает имя пользователя через `Depends(auth.current_user)`. Если JWT отсутствует или недействителен, FastAPI возвращает `401`.
 
 ---
 
@@ -69,4 +112,3 @@
 *   Модель достигает целевого **Recall** при заданном уровне **Precision** (или **PR-AUC** выше baseline).
 *   Протестирована на устойчивость к дисбалансу классов.
 *   Описан процесс принятия решения (порог, объяснение флагов) для интеграции в процесс проверки.
-
