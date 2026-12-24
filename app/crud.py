@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Prediction
@@ -28,3 +28,8 @@ async def get_predictions(
 
 async def get_prediction(db: AsyncSession, prediction_id: int) -> Prediction | None:
     return await db.get(Prediction, prediction_id)
+
+
+async def delete_predictions(db: AsyncSession) -> None:
+    await db.execute(delete(Prediction))
+    await db.commit()

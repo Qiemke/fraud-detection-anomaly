@@ -70,6 +70,15 @@ async def history(
     return await crud.get_predictions(db, product=product, limit=limit, offset=offset)
 
 
+@app.delete("/history", status_code=204, responses={401: {"model": Error}})
+async def delete_history(
+    user: str = Depends(auth.current_user),
+    db: AsyncSession = Depends(get_session),
+) -> None:
+    """Удалить всю историю предсказаний."""
+    await crud.delete_predictions(db)
+
+
 @app.get(
     "/history/{prediction_id}",
     response_model=HistoryItem,
