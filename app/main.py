@@ -4,7 +4,7 @@ from http import HTTPMethod
 from time import perf_counter
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Path, Query, Request, Response
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
@@ -17,6 +17,7 @@ from app.models import Prediction
 from app.schemas import Error, Health, HistoryItem, Info, PredictionOut, Stats, Token, Transaction
 
 Database = Annotated[AsyncSession, Depends(get_session)]
+CurrentUser = Annotated[str, Depends(auth.current_user)]
 
 
 @asynccontextmanager
@@ -105,15 +106,12 @@ async def forward(transaction: Transaction, db: Database) -> Prediction:
     )
 
 
-history_router = APIRouter(
-    prefix="/history",
-    dependencies=[Depends(auth.current_user)],
-    responses={401: {"model": Error}},
-)
+history_router = APIRouter(prefix="/history", responses={401: {"model": Error}})
 
 
 @history_router.get("", response_model=list[HistoryItem])
 async def history(
+    user: CurrentUser,
     db: Database,
     product: str | None = Query(None, description="ProductCD"),
     limit: int = Query(10, gt=0, le=2**31 - 1, description="Размер страницы"),
@@ -124,7 +122,7 @@ async def history(
 
 
 @history_router.delete("", status_code=204)
-async def delete_history(db: Database) -> None:
+async def delete_history(user: CurrentUser, db: Database) -> None:
     """Удалить всю историю предсказаний."""
     await crud.delete_predictions(db)
 
@@ -132,7 +130,11 @@ async def delete_history(db: Database) -> None:
 @history_router.get(
     "/{prediction_id}", response_model=HistoryItem, responses={404: {"model": Error}}
 )
-async def history_item(prediction_id: int, db: Database) -> Prediction:
+async def history_item(
+    prediction_id: Annotated[int, Path(ge=1, le=2**31 - 1)],
+    user: CurrentUser,
+    db: Database,
+) -> Prediction:
     """Получить предсказание по идентификатору из ответа /forward."""
     prediction = await crud.get_prediction(db, prediction_id)
     if prediction is None:
