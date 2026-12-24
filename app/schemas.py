@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
@@ -28,7 +28,9 @@ class TransactionBase(BaseModel):
         extra="forbid",
         strict=True,
         allow_inf_nan=False,
-        json_schema_extra={"examples": [{"TransactionAmt": 68.5, "ProductCD": "W", "card1": 13926}]},
+        json_schema_extra={
+            "examples": [{"TransactionAmt": 68.5, "ProductCD": "W", "card1": 13926}]
+        },
     )
 
     TransactionAmt: float = Field(gt=0, description="Сумма платежа в долларах США")
@@ -36,15 +38,12 @@ class TransactionBase(BaseModel):
     card1: int = Field(ge=0, le=2**63 - 1, description="Анонимный код карты")
 
 
-Transaction = create_model(
-    "Transaction",
-    __base__=TransactionBase,
-    **{
-        name: (str | None if dtype == "str" else float | None, None)
-        for name, dtype in dtypes.items()
-        if name not in TransactionBase.model_fields
-    },
-)
+optional_fields: dict[str, Any] = {
+    name: (str | None if dtype == "str" else float | None, None)
+    for name, dtype in dtypes.items()
+    if name not in TransactionBase.model_fields
+}
+Transaction = create_model("Transaction", __base__=TransactionBase, **optional_fields)
 
 
 class PredictionOut(BaseModel):
@@ -58,3 +57,22 @@ class HistoryItem(PredictionOut):
     amount: float
     product: str
     created_at: datetime
+
+
+class ResponseTime(BaseModel):
+    p50: float
+    p95: float
+    p99: float
+
+
+class RequestStats(BaseModel):
+    total_requests: int
+    by_status: dict[int, int] = Field(description="Количество ответов по HTTP-кодам")
+    response_time_ms: ResponseTime | None = Field(
+        description="Квантили времени ответа в миллисекундах. До первого запроса — null."
+    )
+
+
+class Stats(BaseModel):
+    overall: RequestStats
+    routes: dict[str, RequestStats] = Field(description="Статистика по методу и шаблону пути")

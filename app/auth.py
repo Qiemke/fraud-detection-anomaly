@@ -1,5 +1,6 @@
 import os
 from datetime import UTC, datetime, timedelta
+from typing import Annotated
 
 import jwt
 from fastapi import Depends, HTTPException
@@ -21,7 +22,7 @@ def login(username: str, password: str) -> str:
     return jwt.encode({"sub": username, "exp": exp}, SECRET, algorithm=ALGORITHM)
 
 
-def current_user(token: str = Depends(oauth2)) -> str:
+def current_user(token: Annotated[str, Depends(oauth2)]) -> str:
     try:
         payload = jwt.decode(
             token,
@@ -30,6 +31,8 @@ def current_user(token: str = Depends(oauth2)) -> str:
             subject=USERNAME,
             options={"require": ["sub", "exp"]},
         )
-    except jwt.InvalidTokenError:
-        raise HTTPException(401, "Недействительный токен", headers={"WWW-Authenticate": "Bearer"})
-    return payload["sub"]
+    except jwt.InvalidTokenError as exc:
+        raise HTTPException(
+            401, "Недействительный токен", headers={"WWW-Authenticate": "Bearer"}
+        ) from exc
+    return str(payload["sub"])
