@@ -15,8 +15,14 @@ async def save_prediction(
     return prediction
 
 
-async def get_predictions(db: AsyncSession) -> Sequence[Prediction]:
-    predictions = await db.scalars(select(Prediction).order_by(Prediction.id.desc()))
+async def get_predictions(
+    db: AsyncSession, *, product: str | None, limit: int, offset: int
+) -> Sequence[Prediction]:
+    query = select(Prediction)
+    if product is not None:
+        query = query.where(Prediction.product == product)
+    query = query.order_by(Prediction.id.desc()).limit(limit).offset(offset)
+    predictions = await db.scalars(query)
     return predictions.all()
 
 

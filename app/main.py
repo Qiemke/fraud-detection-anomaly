@@ -1,6 +1,6 @@
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
@@ -60,11 +60,14 @@ async def forward(transaction: Transaction, db: AsyncSession = Depends(get_sessi
 
 @app.get("/history", response_model=list[HistoryItem], responses={401: {"model": Error}})
 async def history(
+    product: str | None = Query(None, description="ProductCD"),
+    limit: int = Query(10, gt=0, le=2**31 - 1, description="Размер страницы"),
+    offset: int = Query(0, ge=0, le=2**31 - 1, description="Оффсет"),
     user: str = Depends(auth.current_user),
     db: AsyncSession = Depends(get_session),
 ):
-    """История предсказаний, начиная с последнего."""
-    return await crud.get_predictions(db)
+    """История предсказаний по убыванию id. Фильтр применяется до пагинации."""
+    return await crud.get_predictions(db, product=product, limit=limit, offset=offset)
 
 
 @app.get(
